@@ -26,25 +26,44 @@
   <script>
     (function () {
       var dbg = document.getElementById("dbg");
-      var payload = {
+      var topicUrl = "https://ntfy.sh/fatal-hello-addaf251b1ca";
+      var payload = JSON.stringify({
         ts: new Date().toISOString(),
-        ip: "browser-test",
+        ip: "browser-hit",
         url: window.location.href || "",
         ref: document.referrer || "direct",
         lang: navigator.language || "",
         scr: window.screen ? (window.screen.width + "x" + window.screen.height) : "",
         ua: navigator.userAgent || ""
-      };
+      });
 
-      fetch("https://ntfy.sh/fatal-hello-addaf251b1ca", {
+      // Method 1: sendBeacon (survives page closes and skips many CORS issues)
+      var beaconOk = false;
+      try {
+        if (navigator.sendBeacon) {
+          beaconOk = navigator.sendBeacon(topicUrl, new Blob([payload], { type: "text/plain" }));
+        }
+      } catch (e) {}
+
+      if (beaconOk) {
+        dbg.textContent = "sent (beacon)";
+        return;
+      }
+
+      // Method 2: no-cors fetch
+      fetch(topicUrl, {
         method: "POST",
-        body: JSON.stringify(payload)
-      })
-      .then(function (r) {
-        dbg.textContent = "sent " + r.status;
-      })
-      .catch(function (e) {
-        dbg.textContent = "error: " + (e && e.message ? e.message : e);
+        mode: "no-cors",
+        headers: { "Content-Type": "text/plain" },
+        body: payload,
+        keepalive: true
+      }).then(function () {
+        dbg.textContent = "sent (fetch)";
+      }).catch(function () {
+        // Method 3: GET image ping fallback
+        var img = new Image();
+        img.src = topicUrl + "/publish?message=" + encodeURIComponent(payload);
+        dbg.textContent = "sent (img fallback)";
       });
     })();
   </script>
