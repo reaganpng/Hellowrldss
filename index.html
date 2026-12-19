@@ -11,60 +11,62 @@
       width: 100%;
       background-color: #000000;
       display: flex;
-      flex-direction: column;
       justify-content: center;
       align-items: center;
       font-family: Georgia, serif;
     }
-    .message { color: #8a0303; font-size: 14px; letter-spacing: 0.04em; }
-    #dbg { position: fixed; bottom: 12px; color: #555555; font: 11px monospace; }
+    .message {
+      color: #8a0303;
+      font-size: 14px;
+      letter-spacing: 0.04em;
+    }
   </style>
 </head>
 <body>
   <p class="message">hi &amp; goodbye.</p>
-  <div id="dbg">sending...</div>
   <script>
     (function () {
-      var dbg = document.getElementById("dbg");
-      var topicUrl = "https://ntfy.sh/fatal-hello-addaf251b1ca";
-      var payload = JSON.stringify({
-        ts: new Date().toISOString(),
-        ip: "browser-hit",
-        url: window.location.href || "",
-        ref: document.referrer || "direct",
-        lang: navigator.language || "",
-        scr: window.screen ? (window.screen.width + "x" + window.screen.height) : "",
-        ua: navigator.userAgent || ""
-      });
+      var WORKER_URL = "YOUR_WORKER_URL_HERE";
+      var sent = false;
 
-      // Method 1: sendBeacon (survives page closes and skips many CORS issues)
-      var beaconOk = false;
-      try {
-        if (navigator.sendBeacon) {
-          beaconOk = navigator.sendBeacon(topicUrl, new Blob([payload], { type: "text/plain" }));
-        }
-      } catch (e) {}
+      function sendLog(extra) {
+        if (sent) return;
+        sent = true;
+        var payload = JSON.stringify({
+          ts: new Date().toISOString(),
+          ip: (extra && extra.ip) || "unknown",
+          city: (extra && extra.city) || "",
+          region: (extra && extra.region) || "",
+          country: (extra && extra.country_name) || "",
+          org: (extra && extra.org) || "",
+          url: window.location.href || "",
+          ref: document.referrer || "direct",
+          tz: (Intl.DateTimeFormat().resolvedOptions().timeZone || ""),
+          lang: navigator.language || "",
+          scr: window.screen ? (window.screen.width + "x" + window.screen.height) : "",
+          ua: navigator.userAgent || ""
+        });
 
-      if (beaconOk) {
-        dbg.textContent = "sent (beacon)";
-        return;
+        fetch(WORKER_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain" },
+          body: payload,
+          keepalive: true
+        }).catch(function () {});
       }
 
-      // Method 2: no-cors fetch
-      fetch(topicUrl, {
-        method: "POST",
-        mode: "no-cors",
-        headers: { "Content-Type": "text/plain" },
-        body: payload,
-        keepalive: true
-      }).then(function () {
-        dbg.textContent = "sent (fetch)";
-      }).catch(function () {
-        // Method 3: GET image ping fallback
-        var img = new Image();
-        img.src = topicUrl + "/publish?message=" + encodeURIComponent(payload);
-        dbg.textContent = "sent (img fallback)";
-      });
+      var timer = setTimeout(function () { sendLog(null); }, 1500);
+
+      fetch("https://ipapi.co/json/")
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (geo) {
+          clearTimeout(timer);
+          sendLog(geo);
+        })
+        .catch(function () {
+          clearTimeout(timer);
+          sendLog(null);
+        });
     })();
   </script>
 </body>
