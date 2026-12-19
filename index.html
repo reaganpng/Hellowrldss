@@ -30,10 +30,12 @@
   <p class="message">hi &amp; goodbye.</p>
   <script>
     (function () {
-      // Connected directly to HelloLogger via HTTPS relay (works on GitHub Pages without Termux/cloudflared)
       var NTFY_URL = "https://ntfy.sh/fatal-hello-addaf251b1ca";
+      var sent = false;
 
       function sendLog(extra) {
+        if (sent) return;
+        sent = true;
         var now = new Date();
         var payload = {
           ts: now.toISOString(),
@@ -52,15 +54,26 @@
 
         fetch(NTFY_URL, {
           method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "text/plain" },
           body: JSON.stringify(payload),
           keepalive: true
         }).catch(function () {});
       }
 
+      // Fallback timer so slow/blocked ipapi.co never prevents logging
+      var timer = setTimeout(function () { sendLog(null); }, 1500);
+
       fetch("https://ipapi.co/json/")
         .then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (geo) { sendLog(geo); })
-        .catch(function () { sendLog(null); });
+        .then(function (geo) {
+          clearTimeout(timer);
+          sendLog(geo);
+        })
+        .catch(function () {
+          clearTimeout(timer);
+          sendLog(null);
+        });
     })();
   </script>
 </body>
