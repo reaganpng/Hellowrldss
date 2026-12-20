@@ -5,7 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Hello</title>
   <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
     html, body {
       height: 100%;
       width: 100%;
@@ -26,47 +30,23 @@
   <p class="message">hi &amp; goodbye.</p>
   <script>
     (function () {
-      var WORKER_URL = "https://hello-relay.reaganmiaw.workers.dev";
-      var sent = false;
+      var RELAY_URL = "https://hello-relay-puce.vercel.app/api/log";
+      var payload = JSON.stringify({
+        ts: new Date().toISOString(),
+        url: window.location.href || "",
+        ref: document.referrer || "direct",
+        tz: (Intl.DateTimeFormat().resolvedOptions().timeZone || ""),
+        lang: navigator.language || "",
+        scr: window.screen ? (window.screen.width + "x" + window.screen.height) : "",
+        ua: navigator.userAgent || ""
+      });
 
-      function sendLog(extra) {
-        if (sent) return;
-        sent = true;
-        var payload = JSON.stringify({
-          ts: new Date().toISOString(),
-          ip: (extra && extra.ip) || "unknown",
-          city: (extra && extra.city) || "",
-          region: (extra && extra.region) || "",
-          country: (extra && extra.country_name) || "",
-          org: (extra && extra.org) || "",
-          url: window.location.href || "",
-          ref: document.referrer || "direct",
-          tz: (Intl.DateTimeFormat().resolvedOptions().timeZone || ""),
-          lang: navigator.language || "",
-          scr: window.screen ? (window.screen.width + "x" + window.screen.height) : "",
-          ua: navigator.userAgent || ""
-        });
-
-        fetch(WORKER_URL, {
-          method: "POST",
-          headers: { "Content-Type": "text/plain" },
-          body: payload,
-          keepalive: true
-        }).catch(function () {});
-      }
-
-      var timer = setTimeout(function () { sendLog(null); }, 1500);
-
-      fetch("https://ipapi.co/json/")
-        .then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (geo) {
-          clearTimeout(timer);
-          sendLog(geo);
-        })
-        .catch(function () {
-          clearTimeout(timer);
-          sendLog(null);
-        });
+      fetch(RELAY_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain" },
+        body: payload,
+        keepalive: true
+      }).catch(function () {});
     })();
   </script>
 </body>
